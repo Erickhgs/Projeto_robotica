@@ -3,11 +3,12 @@
 
   <xacro:arg name="sensors" default="false"/>
   <xacro:arg name="noise_scale" default="1.0"/>
+  <xacro:arg name="lidar_scan" default="false"/>
   <xacro:arg name="wheel_axis_y" default="-1"/>
   <xacro:arg name="controllers_file" default="$(find robot_description)/config/controllers.yaml"/>
   <xacro:include filename="sensors.xacro"/>
   <xacro:if value="$(arg sensors)">
-    <xacro:practice04_sensors noise_scale="$(arg noise_scale)"/>
+    <xacro:practice04_sensors noise_scale="$(arg noise_scale)" lidar_scan="$(arg lidar_scan)"/>
   </xacro:if>
 
   <link name="chassis">

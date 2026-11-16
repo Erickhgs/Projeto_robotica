@@ -21,3 +21,8 @@ Workspace ROS 2 Humble (Ubuntu 22.04) das práticas.
 ```
 
 Os CSVs da prática 03 ficam em `resultados/`.
+
+## Prática 5.2 — SLAM
+
+Implementação no pacote `robot_navigation`, com três casos (`ideal`, `lidar`, `both`).
+Veja [o passo a passo para executar, comparar e gravar os vídeos](docs/pratica052.md).

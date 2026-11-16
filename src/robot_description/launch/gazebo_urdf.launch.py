@@ -18,6 +18,7 @@ def build_nodes(context):
     xacro_file = os.path.join(pkg_share, 'urdf', 'my_robot.urdf.xacro')
     robot_description = xacro.process_file(xacro_file, mappings={
         'sensors': arg('sensors'), 'noise_scale': arg('noise_scale'),
+        'lidar_scan': arg('lidar_scan'),
         'controllers_file': arg('controllers_file'),
         'wheel_axis_y': arg('wheel_axis_y'),
     }).toxml()
@@ -66,7 +67,7 @@ def build_nodes(context):
 def generate_launch_description():
     share = get_package_share_directory('robot_description')
     args = [
-        ('sensors', 'false'), ('noise_scale', '1.0'),
+        ('sensors', 'false'), ('noise_scale', '1.0'), ('lidar_scan', 'false'),
         ('controllers_file', os.path.join(share, 'config', 'controllers.yaml')),
         ('world', 'empty.world'), ('gui', 'true'), ('spawn_yaw', '0.0'),
         ('extra_gazebo_args', ''),

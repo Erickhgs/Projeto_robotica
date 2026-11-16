@@ -23,7 +23,7 @@
     <gazebo reference="${name}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
   </xacro:macro>
 
-  <xacro:macro name="practice04_sensors" params="noise_scale">
+  <xacro:macro name="practice04_sensors" params="noise_scale lidar_scan:=false">
     <xacro:property name="s" value="${float(noise_scale)}"/>
     <xacro:sensor_mesh name="imu_link" xyz="-0.08 0 0.087"/>
     <!-- GPS exatamente acima da origem: deslocamento XY nulo. -->
@@ -122,8 +122,15 @@
           <xacro:gaussian sigma="${0.01*s}"/>
         </ray>
         <plugin name="lidar_plugin" filename="libgazebo_ros_ray_sensor.so">
-          <ros><remapping>~/out:=/lidar/points</remapping></ros>
-          <output_type>sensor_msgs/PointCloud2</output_type><frame_name>lidar_link</frame_name>
+          <xacro:if value="${lidar_scan}">
+            <ros><remapping>~/out:=/scan</remapping></ros>
+            <output_type>sensor_msgs/LaserScan</output_type>
+          </xacro:if>
+          <xacro:unless value="${lidar_scan}">
+            <ros><remapping>~/out:=/lidar/points</remapping></ros>
+            <output_type>sensor_msgs/PointCloud2</output_type>
+          </xacro:unless>
+          <frame_name>lidar_link</frame_name>
         </plugin>
       </sensor>
     </gazebo>

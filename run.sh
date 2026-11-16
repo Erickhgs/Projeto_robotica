@@ -29,13 +29,17 @@ case "$comando" in
             ros-humble-plotjuggler-ros ros-humble-tf2-tools ros-humble-ros2bag \
             ros-humble-rosbag2-storage-default-plugins graphviz
         ;;
+    deps052)
+        $SUDO apt-get update
+        $SUDO apt-get install -y ros-humble-slam-toolbox ros-humble-teleop-twist-keyboard \
+            ros-humble-gazebo-plugins ros-humble-rviz2 obs-studio
+        ;;
     build)
         build
         ;;
     test)
         build
-        colcon test --packages-select robot_control robot_state_estimation
-        colcon test-result --verbose
+        python3 -m pytest src/robot_control/test src/robot_state_estimation/test src/robot_navigation/test
         ;;
     sim)
         build
@@ -60,8 +64,12 @@ case "$comando" in
         source install/setup.bash
         ros2 run robot_control analyze_sensors "$@"
         ;;
+    pratica052)
+        build
+        ros2 launch robot_navigation pratica052.launch.py "$@"
+        ;;
     *)
-        echo "uso: ./run.sh [deps|deps04|build|test|sim|sdf|teleop|pratica03|pratica04|analyze04] [argumentos]"
+        echo "uso: ./run.sh [deps|deps04|deps052|build|test|sim|sdf|teleop|pratica03|pratica04|pratica052|analyze04] [argumentos]"
         exit 1
         ;;
 esac
