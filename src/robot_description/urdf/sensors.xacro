@@ -23,7 +23,7 @@
     <gazebo reference="${name}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
   </xacro:macro>
 
-  <xacro:macro name="practice04_sensors" params="noise_scale lidar_scan:=false">
+  <xacro:macro name="practice04_sensors" params="noise_scale lidar_scan:=false lidar_360:=false">
     <xacro:property name="s" value="${float(noise_scale)}"/>
     <xacro:sensor_mesh name="imu_link" xyz="-0.08 0 0.087"/>
     <!-- GPS exatamente acima da origem: deslocamento XY nulo. -->
@@ -115,10 +115,17 @@
         <always_on>true</always_on><visualize>false</visualize><update_rate>15</update_rate>
         <ray>
           <scan><horizontal>
-            <samples>361</samples><resolution>1</resolution>
-            <min_angle>${-pi/2}</min_angle><max_angle>${pi/2}</max_angle>
+            <xacro:if value="${lidar_360}">
+              <!-- Varredura 360 graus para localizacao AMCL e desvio de obstaculos dinamicos no galpao. -->
+              <samples>360</samples><resolution>1</resolution>
+              <min_angle>${-pi}</min_angle><max_angle>${pi}</max_angle>
+            </xacro:if>
+            <xacro:unless value="${lidar_360}">
+              <samples>361</samples><resolution>1</resolution>
+              <min_angle>${-pi/2}</min_angle><max_angle>${pi/2}</max_angle>
+            </xacro:unless>
           </horizontal></scan>
-          <range><min>0.08</min><max>12.0</max><resolution>0.01</resolution></range>
+          <range><min>0.12</min><max>12.0</max><resolution>0.01</resolution></range>
           <xacro:gaussian sigma="${0.01*s}"/>
         </ray>
         <plugin name="lidar_plugin" filename="libgazebo_ros_ray_sensor.so">

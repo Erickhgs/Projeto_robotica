@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<!--
+  ==============================================================================
+  Arvore de Comportamentos (BehaviorTree.CPP v3 — compativel com Groot)
+  Projeto Final de Robotica: Transporte de Pacotes no Galpao (warehouse_task_challenge)
+
+  Como explicar esta arvore na apresentacao (de cima para baixo):
+    1. RootSequence:
+       - IniciarProva: aguarda Nav2 + TF + avaliador, chama /challenge04/start
+         e carrega o catalogo inicial de tarefas e estacoes.
+       - PlanejarMissaoInicial: resolve o menor percurso valido (programacao
+         dinamica respeitando dependencias PICK -> DELIVER) e publica submit_plan.
+       - ExecutarAteFinalizar: repete o ciclo principal ate o avaliador publicar
+         FINISHED (todas as 7 tarefas concluidas apos o evento dinamico).
+
+    2. Reatividade (ReactiveFallback "ExecutarOuReplanejar"):
+       A cada tick (10 Hz), a arvore SEMPRE testa o ramo 1 antes de continuar os demais:
+       - Ramo 1 (Prioridade Maxima — Evento Dinamico):
+         Se PACK_A for interditada (t = 45s), interrompe (halt) a navegacao atual
+         no Nav2, consulta as tarefas atualizadas (PACK_B + T6/T7), calcula o novo
+         plano otimo, envia submit_plan e confirma com replan_ack.
+       - Ramo 2 (Execucao Normal):
+         Se ha tarefa planejada, seleciona a proxima da fila, envia comando navigate
+         ao avaliador + objetivo NavigateToPose ao Nav2, aguarda ARRIVED e envia
+         complete ao avaliador.
+       - Ramo 3 (Espera):
+         Se as 5 tarefas iniciais terminarem antes dos 45s, aguarda o evento
+         dinamico (ou FINISHED) sem encerrar o no prematuramente.
+  ==============================================================================
+-->
+<root main_tree_to_execute="WarehouseMission">
+  <BehaviorTree ID="WarehouseMission">
+    <Sequence name="RootSequence">
+      <StartChallenge name="IniciarProva"/>
+      <ComputeAndSubmitPlan name="PlanejarMissaoInicial" is_replan="false"/>
+
+      <RetryUntilSuccessful num_attempts="-1" name="ExecutarAteFinalizar">
+        <Sequence name="CicloMissao">
+          <ReactiveFallback name="ExecutarOuReplanejar">
+
+            <!-- Prioridade 1: Reacao imediata ao evento dinamico (bloqueio de PACK_A + T6/T7) -->
+            <Sequence name="TratarEventoDinamico">
+              <NeedsReplan name="EventoDinamicoPendente"/>
+              <CancelNavigation name="CancelarNavegacaoAtual"/>
+              <ComputeAndSubmitPlan name="ReplanejarMissaoDinamica" is_replan="true"/>
+              <AcknowledgeReplan name="ConfirmarReplanejamento"/>
+            </Sequence>
+
+            <!-- Prioridade 2: Executar a proxima tarefa da fila otimizada -->
+            <Sequence name="ExecutarProximaTarefa">
+              <HasPlannedTask name="ExisteTarefaNaFila"/>
+              <SelectNextTask name="SelecionarProximaTarefa"
+                              task_id="{current_task_id}"
+                              station="{current_station}"/>
+              <NavigateToStation name="NavegarAteEstacao"
+                                 station="{current_station}"/>
+              <CompleteTask name="ConcluirTarefa"
+                            task_id="{current_task_id}"/>
+            </Sequence>
+
+            <!-- Prioridade 3: Sem tarefas pendentes ainda -> aguardar evento dinamico ou FINISHED -->
+            <WaitForDynamicEvent name="AguardarEventoDinamico"/>
+
+          </ReactiveFallback>
+
+          <!-- Retorna SUCCESS somente quando o avaliador sinaliza FINISHED -->
+          <IsChallengeFinished name="ProvaFinalizada"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

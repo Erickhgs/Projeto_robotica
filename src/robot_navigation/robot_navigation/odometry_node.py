@@ -22,6 +22,7 @@ class SlamOdometry(Node):
     def __init__(self):
         super().__init__('slam_odometry')
         self.noisy = parameter(self, 'noisy', False)
+        publish_tf = parameter(self, 'publish_tf', True)
         seed = parameter(self, 'seed', 42)
         if seed < 0:
             raise ValueError('seed deve ser >= 0.')
@@ -29,19 +30,23 @@ class SlamOdometry(Node):
         self.pose = Pose(0.0, 0.0, 0.0)
         self.origin, self.last_time = None, None
         self.pub = self.create_publisher(Odometry, '/slam/odom', 10)
-        self.tf = TransformBroadcaster(self)
+        # Quando o EKF (robot_localization) esta ativo, ele assume a TF odom -> chassis.
+        self.tf = TransformBroadcaster(self) if publish_tf else None
         topic = '/odom' if self.noisy else '/ground_truth/odom'
         self.create_subscription(Odometry, topic, self.on_odom, qos_profile_sensor_data)
-        self.get_logger().info(f'Odometria para SLAM: {topic}; ruido={self.noisy}')
+        self.get_logger().info(
+            f'Odometria para SLAM/Nav2: {topic}; ruido={self.noisy}; publish_tf={publish_tf}')
 
     def on_odom(self, msg):
         t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
         if msg.child_frame_id != 'chassis':
             self.get_logger().error('Odometria deve usar chassis.', throttle_duration_sec=3.0)
             return
+        v_out = msg.twist.twist.linear.x
+        w_out = msg.twist.twist.angular.z
         try:
             if self.noisy:
-                v, w = msg.twist.twist.linear.x, msg.twist.twist.angular.z
+                v, w = v_out, w_out
                 if not all(math.isfinite(x) for x in (v, w)):
                     raise ValueError('Velocidade nao finita.')
                 if self.last_time is not None:
@@ -53,6 +58,7 @@ class SlamOdometry(Node):
                     v = 1.03*v + self.random.gauss(0.0, 0.03*abs(v))
                     w = 0.97*w + 0.01*v + self.random.gauss(0.0, 0.02*abs(w))
                     self.pose = integrate(self.pose, v, w, dt)
+                    v_out, w_out = v, w
             else:
                 actual = to_pose(msg.pose.pose)
                 if self.origin is None:
@@ -69,12 +75,23 @@ class SlamOdometry(Node):
         odom.child_frame_id = 'chassis'
         odom.pose.pose = pose_message(self.pose, msg.header.stamp, 'odom').pose
         odom.twist = msg.twist
+        if self.noisy:
+            # Publica as velocidades ruidosas e covariancias finitas para fusao no EKF.
+            odom.twist.twist.linear.x = float(v_out)
+            odom.twist.twist.linear.y = 0.0
+            odom.twist.twist.angular.z = float(w_out)
+            odom.pose.covariance[0] = odom.pose.covariance[7] = 0.05
+            odom.pose.covariance[35] = 0.05
+            odom.twist.covariance[0] = 0.02
+            odom.twist.covariance[7] = 0.01
+            odom.twist.covariance[35] = 0.04
         self.pub.publish(odom)
-        transform = TransformStamped()
-        transform.header, transform.child_frame_id = odom.header, odom.child_frame_id
-        transform.transform.translation.x, transform.transform.translation.y = self.pose.x, self.pose.y
-        transform.transform.rotation = odom.pose.pose.orientation
-        self.tf.sendTransform(transform)
+        if self.tf is not None:
+            transform = TransformStamped()
+            transform.header, transform.child_frame_id = odom.header, odom.child_frame_id
+            transform.transform.translation.x, transform.transform.translation.y = self.pose.x, self.pose.y
+            transform.transform.rotation = odom.pose.pose.orientation
+            self.tf.sendTransform(transform)
 
 
 def main(args=None):

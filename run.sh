@@ -3,6 +3,7 @@ set -e
 
 cd "$(dirname "$(readlink -f "$0")")"
 source /opt/ros/humble/setup.bash
+[ -f ../install/setup.bash ] && source ../install/setup.bash
 
 SUDO=sudo
 [ "$(id -u)" -eq 0 ] && SUDO=
@@ -40,6 +41,16 @@ case "$comando" in
     test)
         build
         python3 -m pytest src/robot_control/test src/robot_state_estimation/test src/robot_navigation/test
+        colcon test --packages-select robot_mission
+        colcon test-result --test-result-base build/robot_mission --verbose
+        ;;
+    projeto)
+        build
+        ros2 launch robot_navigation warehouse_project.launch.py "$@"
+        ;;
+    bt_view)
+        source install/setup.bash
+        ros2 run robot_navigation bt_visualizer
         ;;
     sim)
         build
@@ -69,7 +80,7 @@ case "$comando" in
         ros2 launch robot_navigation pratica052.launch.py "$@"
         ;;
     *)
-        echo "uso: ./run.sh [deps|deps04|deps052|build|test|sim|sdf|teleop|pratica03|pratica04|pratica052|analyze04] [argumentos]"
+        echo "uso: ./run.sh [deps|deps04|deps052|build|test|sim|sdf|teleop|pratica03|pratica04|pratica052|projeto|bt_view|analyze04] [argumentos]"
         exit 1
         ;;
 esac

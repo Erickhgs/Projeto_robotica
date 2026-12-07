@@ -1,0 +1,53 @@
+# ==============================================================================
+# Configuracao do Filtro de Kalman Estendido (EKF) — Projeto Final (Galpao)
+# Baseado na Pratica 05.1 (robot_localization), adaptado para ambiente INDOOR.
+#
+# Diferenca em relacao a Pratica 05.1:
+#   - Em um galpao fechado nao ha GPS; por isso fundimos:
+#       1) Odometria RUIDOSA das rodas (/slam/odom, da Pratica 05.2): vx, vy=0, vyaw
+#       2) IMU RUIDOSA (/imu/data, da Pratica 04): orientacao yaw e giroscopio vyaw
+#   - Ground truth (/ground_truth/odom) NUNCA entra no estimador.
+#   - O EKF publica /odometry/filtered e a transformacao TF: odom -> chassis.
+#   - A transformacao global map -> odom e publicada pelo AMCL (ou slam_toolbox).
+# ==============================================================================
+ekf_filter_node:
+  ros__parameters:
+    use_sim_time: true
+    frequency: 50.0
+    sensor_timeout: 0.3
+    two_d_mode: true
+    print_diagnostics: false
+    publish_tf: true
+    reset_on_time_jump: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: chassis
+    world_frame: odom
+
+    # Ordem dos 15 estados:
+    # [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+
+    # Entrada 1: Odometria ruidosa das rodas (erro de escala + ruido gaussiano).
+    # Fundimos apenas velocidades (vx, vy=0, vyaw) para evitar deriva de integracao dupla.
+    odom0: /slam/odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_queue_size: 10
+    odom0_differential: false
+    odom0_relative: false
+
+    # Entrada 2: IMU com ruido gaussiano no yaw e no giroscopio.
+    # Funde orientacao yaw e velocidade angular z (vyaw), reduzindo a deriva angular.
+    imu0: /imu/data
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_queue_size: 20
+    imu0_differential: false
+    imu0_relative: false

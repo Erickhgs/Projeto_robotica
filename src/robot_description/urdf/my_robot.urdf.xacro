@@ -4,11 +4,13 @@
   <xacro:arg name="sensors" default="false"/>
   <xacro:arg name="noise_scale" default="1.0"/>
   <xacro:arg name="lidar_scan" default="false"/>
+  <!-- No projeto final do galpao, lidar_360:=true amplia a varredura para 360 graus (praticas antigas mantem 180). -->
+  <xacro:arg name="lidar_360" default="false"/>
   <xacro:arg name="wheel_axis_y" default="-1"/>
   <xacro:arg name="controllers_file" default="$(find robot_description)/config/controllers.yaml"/>
   <xacro:include filename="sensors.xacro"/>
   <xacro:if value="$(arg sensors)">
-    <xacro:practice04_sensors noise_scale="$(arg noise_scale)" lidar_scan="$(arg lidar_scan)"/>
+    <xacro:practice04_sensors noise_scale="$(arg noise_scale)" lidar_scan="$(arg lidar_scan)" lidar_360="$(arg lidar_360)"/>
   </xacro:if>
 
   <link name="chassis">

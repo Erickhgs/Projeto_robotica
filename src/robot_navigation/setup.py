@@ -22,5 +22,6 @@ setup(
     tests_require=['pytest'],
     entry_points={'console_scripts': [
         'slam_odometry = robot_navigation.odometry_node:main',
+        'bt_visualizer = robot_navigation.bt_visualizer:main',
     ]},
 )
