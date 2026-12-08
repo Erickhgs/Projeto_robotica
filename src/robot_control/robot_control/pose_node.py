@@ -1,3 +1,5 @@
+# No da pratica 03 que leva o robo ate a pose de /goal_pose usando a PoseLaw.
+# Na missao, o mission_node manda os waypoints um por vez por esse topico.
 from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import Bool, Int32
 
@@ -35,6 +37,8 @@ class PoseController(MotionNode):
         except ValueError as exc:
             self.get_logger().error(str(exc))
             return
+        # O mission_node republica o mesmo objetivo a cada 0,5 s; so reseta os PIDs
+        # quando o objetivo muda de verdade.
         if target != self.goal:
             self.goal = target
             self.law.reset()
@@ -55,6 +59,7 @@ class PoseController(MotionNode):
         if self.mission_done:
             self.send(Command())
             return
+        # sample() devolve None se a odometria estiver velha ou o tempo voltou.
         sample = self.sample()
         if sample is None:
             self.law.reset()

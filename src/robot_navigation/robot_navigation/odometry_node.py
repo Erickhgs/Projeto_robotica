@@ -1,3 +1,8 @@
+# Odometria das rodas da pratica 05.2, publicada em /slam/odom.
+# noisy:=false repassa o ground truth (caso ideal do roteiro).
+# noisy:=true parte da odometria do diff_drive_controller e coloca erro de
+# escala + ruido gaussiano, para o SLAM, o EKF e o AMCL trabalharem com
+# movimento ruidoso de verdade.
 import math
 import random
 
@@ -11,6 +16,7 @@ from robot_control.control import Pose, wrap
 from robot_control.ros_common import parameter, pose_message, run_node, to_pose
 
 
+# Um passo do modelo de movimento do diferencial, usando o angulo medio do passo.
 def integrate(pose, v, w, dt):
     angle = w*dt
     distance = v*dt if abs(angle) < 1e-9 else 2.0*v*math.sin(angle/2.0)/w
@@ -51,15 +57,19 @@ class SlamOdometry(Node):
                     raise ValueError('Velocidade nao finita.')
                 if self.last_time is not None:
                     dt = t-self.last_time
+                    # Pula amostras com tempo voltando ou buraco grande (reset/pausa do Gazebo).
                     if dt <= 0.0 or dt > 0.5:
                         self.last_time = t
                         return
                     # Erro de escala e ruido nas rodas; parado nao acumula movimento ficticio.
+                    # v sai 3% maior e w 3% menor, com um pouco de v vazando para o giro
+                    # (como roda com raio diferente). O ruido e proporcional a velocidade.
                     v = 1.03*v + self.random.gauss(0.0, 0.03*abs(v))
                     w = 0.97*w + 0.01*v + self.random.gauss(0.0, 0.02*abs(w))
                     self.pose = integrate(self.pose, v, w, dt)
                     v_out, w_out = v, w
             else:
+                # Ground truth deslocado para comecar em (0, 0, 0), como uma odometria.
                 actual = to_pose(msg.pose.pose)
                 if self.origin is None:
                     self.origin = actual
@@ -77,6 +87,8 @@ class SlamOdometry(Node):
         odom.twist = msg.twist
         if self.noisy:
             # Publica as velocidades ruidosas e covariancias finitas para fusao no EKF.
+            # A covariancia de vyaw (0,04) e bem maior que a da IMU, entao no EKF o
+            # giro vem mais da IMU do que das rodas.
             odom.twist.twist.linear.x = float(v_out)
             odom.twist.twist.linear.y = 0.0
             odom.twist.twist.angular.z = float(w_out)

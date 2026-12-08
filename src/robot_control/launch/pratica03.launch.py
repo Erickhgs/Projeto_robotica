@@ -14,6 +14,11 @@ def as_bool(value):
     return value.lower() == 'true'
 
 
+# Pratica 03. task escolhe o exercicio:
+#   pose    -> so o controlador de pose (objetivo mandado a mao em /goal_pose)
+#   mission -> controlador de pose + mission_executor com os waypoints do mission.yaml
+#   eight   -> seguimento da trajetoria em 8
+# demo:=true roda tudo no simulador cinematico, sem Gazebo.
 def build_nodes(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
@@ -30,6 +35,7 @@ def build_nodes(context):
     }
     odom = '/pratica03_demo/odom' if demo else arg('odom_topic')
     cmd = '/pratica03_demo/cmd_vel' if demo else arg('cmd_vel_topic')
+    # No demo os topicos ficam num namespace proprio para nao misturar com o Gazebo.
     remaps = [('odom', odom), ('cmd_vel', cmd)]
     nodes = []
     if as_bool(arg('gazebo')) and not demo:
@@ -53,6 +59,7 @@ def build_nodes(context):
                 parameters=[str(config/'mission.yaml'), common],
                 remappings=[('odom', odom)], output='screen'))
     else:
+        # Argumentos vazios mantem o valor do trajectory.yaml.
         overrides = {}
         for argument, parameter, convert in (
             ('mode', 'mode', str), ('kff', 'Kff', float),

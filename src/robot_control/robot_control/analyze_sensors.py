@@ -11,6 +11,8 @@ def wrap(angle):
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
+# Interpola o ground truth no instante t. Se o buraco entre amostras for maior
+# que max_gap, descarta em vez de inventar a pose.
 def interpolate_truth(times, points, t, max_gap=0.1):
     i = bisect_left(times, t)
     if i < len(times) and abs(times[i]-t) < 1e-9:
@@ -26,6 +28,9 @@ def interpolate_truth(times, points, t, max_gap=0.1):
             wrap(a[2]+f*wrap(b[2]-a[2])))
 
 
+# Um ensaio = uma pasta com o CSV do 8, o CSV do ground truth e, se tiver, raw_pose.csv.
+# Calcula o erro de seguimento (verdade x referencia) e o erro de estimacao
+# (verdade x pose que o controle usou).
 def summarize_trial(directory):
     directory = Path(directory)
     controls, truths = list(directory.glob('eight_*.csv')), list(directory.glob('ground_truth_*.csv'))

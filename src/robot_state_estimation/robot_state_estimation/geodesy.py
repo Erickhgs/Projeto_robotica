@@ -6,6 +6,7 @@ Nao use a primeira amostra ruidosa de GPS como origem de cada ensaio.
 import math
 
 
+# Latitude/longitude/altitude -> coordenadas ECEF (elipsoide WGS84).
 def geodetic_to_ecef(latitude, longitude, altitude):
     if not all(math.isfinite(v) for v in (latitude, longitude, altitude)):
         raise ValueError('Coordenadas devem ser finitas.')
@@ -19,6 +20,7 @@ def geodetic_to_ecef(latitude, longitude, altitude):
             (n*(1.0-e2) + altitude)*math.sin(lat))
 
 
+# Plano local East-North-Up com origem fixa: x para leste, y para norte, em metros.
 class LocalENU:
     def __init__(self, latitude, longitude, altitude):
         self.origin = geodetic_to_ecef(latitude, longitude, altitude)
@@ -55,6 +57,7 @@ def add_world_yaw(x, y, z, w, delta):
     return c*x-s*y, c*y+s*x, c*z+s*w, c*w-s*z
 
 
+# True se GPS e IMU sao recentes e proximos no tempo o bastante para juntar numa pose.
 def fresh_pair(now, gps_stamp, imu_stamp, max_age, max_skew):
     values = (now, gps_stamp, imu_stamp, max_age, max_skew)
     return (all(math.isfinite(v) for v in values) and max_age > 0 and max_skew >= 0

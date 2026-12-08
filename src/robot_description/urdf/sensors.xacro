@@ -23,6 +23,8 @@
     <gazebo reference="${name}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
   </xacro:macro>
 
+  <!-- Sensores da pratica 04. Todo desvio de ruido e multiplicado por s = noise_scale
+       (0 = sem ruido; o projeto final roda com 3). -->
   <xacro:macro name="practice04_sensors" params="noise_scale lidar_scan:=false lidar_360:=false">
     <xacro:property name="s" value="${float(noise_scale)}"/>
     <xacro:sensor_mesh name="imu_link" xyz="-0.08 0 0.087"/>
@@ -51,6 +53,8 @@
     <gazebo reference="lidar_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
     <!-- As cores e texturas estao nos DAE. Nao sobrescrever com Gazebo/Color. -->
 
+    <!-- IMU a 100 Hz com ruido no giroscopio e no acelerometro. A orientacao sai sem
+         ruido do Gazebo Classic; o sensor_pose soma o ruido no yaw. -->
     <gazebo reference="imu_link">
       <sensor name="imu" type="imu">
         <always_on>true</always_on><update_rate>100</update_rate>
@@ -74,6 +78,7 @@
       </sensor>
     </gazebo>
 
+    <!-- GPS a 20 Hz (so usado nas praticas 04 e 05.1; no galpao nao entra). -->
     <gazebo reference="gps_link">
       <sensor name="gps" type="gps">
         <always_on>true</always_on><update_rate>20</update_rate>
@@ -90,6 +95,7 @@
       </sensor>
     </gazebo>
 
+    <!-- Camera RGB 640x480 a 15 Hz, campo de visao de 60 graus. -->
     <gazebo reference="camera_link">
       <sensor name="camera" type="camera">
         <always_on>true</always_on><update_rate>15</update_rate>
@@ -110,6 +116,8 @@
       </sensor>
     </gazebo>
 
+    <!-- Lidar 2D a 15 Hz, 0,12 a 12 m. lidar_scan:=true publica LaserScan em /scan
+         (o que o SLAM, o AMCL e o Nav2 usam); senao sai nuvem de pontos. -->
     <gazebo reference="lidar_link">
       <sensor name="lidar" type="ray">
         <always_on>true</always_on><visualize>false</visualize><update_rate>15</update_rate>

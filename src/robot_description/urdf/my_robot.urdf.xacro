@@ -1,11 +1,16 @@
 <?xml version="1.0"?>
 <robot name="my_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+  <!-- Robo diferencial das praticas 01 e 02: chassi em caixa, roda boba atras
+       (esfera sem atrito) e duas rodas motrizes na frente. -->
+
+  <!-- sensors:=true inclui IMU, GPS, camera e Lidar do sensors.xacro (pratica 04). -->
   <xacro:arg name="sensors" default="false"/>
   <xacro:arg name="noise_scale" default="1.0"/>
   <xacro:arg name="lidar_scan" default="false"/>
   <!-- No projeto final do galpao, lidar_360:=true amplia a varredura para 360 graus (praticas antigas mantem 180). -->
   <xacro:arg name="lidar_360" default="false"/>
+  <!-- Sinal do eixo das rodas. O -1 ficou das primeiras praticas; a pratica 04 e o projeto usam 1. -->
   <xacro:arg name="wheel_axis_y" default="-1"/>
   <xacro:arg name="controllers_file" default="$(find robot_description)/config/controllers.yaml"/>
   <xacro:include filename="sensors.xacro"/>
@@ -13,6 +18,7 @@
     <xacro:practice04_sensors noise_scale="$(arg noise_scale)" lidar_scan="$(arg lidar_scan)" lidar_360="$(arg lidar_360)"/>
   </xacro:if>
 
+  <!-- Chassi 0,40 x 0,20 x 0,10 m, 5 kg. Inercia de caixa: I = m/12 (a^2 + b^2). -->
   <link name="chassis">
 
     <inertial>
@@ -43,6 +49,7 @@
       </geometry>
     </visual>
 
+    <!-- Roda boba traseira (r = 0,05 m), presa no proprio chassi. -->
     <collision>
       <origin xyz="-0.15 0 -0.05" rpy="0 0 0"/>
       <geometry>
@@ -60,6 +67,8 @@
   </link>
 
 
+  <!-- Rodas: cilindro r = 0,10 m, largura 0,05 m, 0,5 kg. O rpy de 90 graus deita o
+       cilindro para girar em torno de y. Iyy = m r^2 / 2, Ixx = Izz = m (3r^2 + h^2) / 12. -->
   <link name="left_wheel">
 
     <inertial>
@@ -122,6 +131,7 @@
   </link>
 
 
+  <!-- Rodas a 0,13 m do centro para cada lado (separacao de 0,26 m). -->
   <joint name="left_wheel_hinge" type="continuous">
     <parent link="chassis"/>
     <child link="left_wheel"/>
@@ -139,6 +149,7 @@
     <dynamics damping="0.1" friction="0.0"/>
   </joint>
 
+  <!-- Atrito zero no chassi para a roda boba deslizar; atrito 1 nas rodas para nao patinar. -->
   <gazebo reference="chassis">
     <mu1>0.0</mu1>
     <mu2>0.0</mu2>
@@ -155,6 +166,8 @@
   </gazebo>
 
 
+  <!-- ros2_control (pratica 02): as rodas recebem comando de velocidade e devolvem
+       posicao e velocidade, que o diff_drive_controller usa para a odometria. -->
   <ros2_control name="GazeboSystem" type="system">
 
     <hardware>
@@ -199,6 +212,7 @@
 
       <parameters>$(arg controllers_file)</parameters>
 
+      <!-- Expoe o controlador nos topicos padrao /cmd_vel e /odom. -->
       <ros>
 
         <remapping>

@@ -20,6 +20,8 @@ def spawner(controller):
     )
 
 
+# Pratica 02: robo no Gazebo + controladores. Os timers dao tempo do
+# controller_manager subir antes dos spawners.
 def generate_launch_description():
     pkg_share = get_package_share_directory('robot_description')
 

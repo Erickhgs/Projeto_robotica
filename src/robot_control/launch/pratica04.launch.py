@@ -16,6 +16,12 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
+# Pratica 04 (sensores com ruido) e, com pose_source:=filtered, pratica 05.1 (EKF).
+# task:=eight roda o 8 usando a pose vinda dos sensores e grava o ground truth
+# so para comparar depois (analyze_sensors).
+
+
+# So segue para as proximas acoes se o processo anterior terminou sem erro.
 def after_exit(next_actions, reason='Falha ao ativar os controladores.'):
     def callback(event, _context):
         if event.returncode != 0:
@@ -38,7 +44,9 @@ def build_nodes(context):
     if source not in ('raw', 'filtered'):
         raise ValueError('pose_source=raw|filtered')
     filtered = source == 'filtered'
+    # raw: pose direto de GPS + IMU (sensor_pose). filtered: saida do EKF.
     odom = '/odometry/filtered' if filtered else '/localization/odom'
+    # Multiplica todos os desvios de ruido do sensors.xacro.
     scale = {'zero': 0.0, 'low': 1.0, 'high': 8.0}[noise]
     omega, cycles, seed = float(arg('omega')), int(arg('cycles')), int(arg('seed'))
     if not math.isfinite(omega) or omega <= 0 or cycles < 1 or seed < 0:
@@ -53,6 +61,7 @@ def build_nodes(context):
             'sensors': 'true', 'noise_scale': str(scale),
             'controllers_file': str(desc/'config/controllers_pratica04.yaml'),
             'world': str(desc/'worlds/sensors.world'), 'gui': str(boolean('gui')).lower(),
+            # Nasce ja virado na direcao inicial do 8 (dx = A*w, dy = 2*B*w).
             'spawn_yaw': str(math.atan2(4.0, 1.0) if task == 'eight' else 0.0),
             'extra_gazebo_args': f'--seed {seed}',
             'wheel_axis_y': '1',
@@ -60,6 +69,7 @@ def build_nodes(context):
         Node(package='robot_state_estimation', executable='sensor_pose', name='sensor_pose',
              parameters=[str(est/'config/sensors.yaml'), common,
                          {'noise_scale': scale, 'random_seed': seed,
+                          # Com EKF quem publica a TF e o filtro, nao o sensor_pose.
                           'publish_tf': not filtered}], output='screen'),
     ]
     if filtered:
@@ -81,6 +91,7 @@ def build_nodes(context):
                                '--controller-manager-timeout', '90'], output='screen')
     joints, drive = spawner('joint_state_broadcaster'), spawner('diff_drive_controller')
     after_drive = []
+    # Cada ensaio do 8 ganha uma pasta com os CSVs e um json com os parametros usados.
     if task == 'eight':
         output = (Path(arg('output_dir')).expanduser()/
                   f'{noise}_seed{seed}_{datetime.now().strftime("%Y%m%d_%H%M%S_%f")}')

@@ -123,7 +123,7 @@ class BtVisualizerApp:
         self.root.geometry('1280x780')
         self.root.configure(bg='#0f131c')
 
-        # ---- Barra superior: resumo ao vivo da missao e pontuacao ----
+        # Barra de cima: fase, tarefa atual, fila do plano, estacao bloqueada e pontuacao.
         top = tk.Frame(self.root, bg='#161c2a', padx=12, pady=8)
         top.pack(fill=tk.X)
 
@@ -152,12 +152,12 @@ class BtVisualizerApp:
             font=('Sans', 12, 'bold'))
         self.score_lbl.pack(side=tk.RIGHT)
 
-        # ---- Area central: diagrama hierarquico da Arvore de Comportamentos ----
+        # Meio: desenho da arvore.
         self.canvas = tk.Canvas(self.root, bg='#0f131c', highlightthickness=0)
         self.canvas.pack(fill=tk.BOTH, expand=True, padx=10, pady=6)
         self.canvas.bind('<Configure>', lambda _e: self.redraw())
 
-        # ---- Barra inferior: legenda + historico de transicoes ----
+        # Embaixo: legenda das cores e as ultimas transicoes de estado.
         bottom = tk.Frame(self.root, bg='#161c2a', padx=10, pady=6)
         bottom.pack(fill=tk.X)
 
@@ -183,6 +183,8 @@ class BtVisualizerApp:
         self.redraw()
         self.root.after(50, self.poll_ros)
 
+    # tkinter e rclpy rodam na mesma thread: a cada 50 ms processa as mensagens
+    # que chegaram e so redesenha se algo mudou.
     def poll_ros(self):
         if not rclpy.ok():
             self.root.quit()
@@ -277,7 +279,7 @@ class BtVisualizerApp:
                 fill=edge_color, width=edge_width, smooth=False,
             )
 
-        # Desenha os nos com destaque por estado
+        # Caixas dos nos, coloridas pelo estado (borda mais grossa em RUNNING)
         for n in nodes:
             cx, cy = pos[n['uid']]
             st = n['status']
