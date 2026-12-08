@@ -7,6 +7,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
 
+# Pratica 05.1: e o mesmo launch da pratica 04, mas com a pose vindo do EKF.
 def generate_launch_description():
     practice04 = Path(get_package_share_directory('robot_control'))/'launch/pratica04.launch.py'
     args = [

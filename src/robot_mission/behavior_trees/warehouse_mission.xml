@@ -1,32 +1,17 @@
 <?xml version="1.0"?>
 <!--
-  ==============================================================================
-  Arvore de Comportamentos (BehaviorTree.CPP v3 — compativel com Groot)
-  Projeto Final de Robotica: Transporte de Pacotes no Galpao (warehouse_task_challenge)
+  Arvore da missao (BehaviorTree.CPP v3). Os nos sao implementados em
+  src/mission_bt_node.cpp.
 
-  Como explicar esta arvore na apresentacao (de cima para baixo):
-    1. RootSequence:
-       - IniciarProva: aguarda Nav2 + TF + avaliador, chama /challenge04/start
-         e carrega o catalogo inicial de tarefas e estacoes.
-       - PlanejarMissaoInicial: resolve o menor percurso valido (programacao
-         dinamica respeitando dependencias PICK -> DELIVER) e publica submit_plan.
-       - ExecutarAteFinalizar: repete o ciclo principal ate o avaliador publicar
-         FINISHED (todas as 7 tarefas concluidas apos o evento dinamico).
+  Sequencia principal: inicia a prova, manda o plano inicial e repete o ciclo
+  ate o avaliador publicar FINISHED. Cada volta do ciclo faz uma tarefa.
 
-    2. Reatividade (ReactiveFallback "ExecutarOuReplanejar"):
-       A cada tick (10 Hz), a arvore SEMPRE testa o ramo 1 antes de continuar os demais:
-       - Ramo 1 (Prioridade Maxima — Evento Dinamico):
-         Se PACK_A for interditada (t = 45s), interrompe (halt) a navegacao atual
-         no Nav2, consulta as tarefas atualizadas (PACK_B + T6/T7), calcula o novo
-         plano otimo, envia submit_plan e confirma com replan_ack.
-       - Ramo 2 (Execucao Normal):
-         Se ha tarefa planejada, seleciona a proxima da fila, envia comando navigate
-         ao avaliador + objetivo NavigateToPose ao Nav2, aguarda ARRIVED e envia
-         complete ao avaliador.
-       - Ramo 3 (Espera):
-         Se as 5 tarefas iniciais terminarem antes dos 45s, aguarda o evento
-         dinamico (ou FINISHED) sem encerrar o no prematuramente.
-  ==============================================================================
+  O ciclo e um ReactiveFallback: a cada tick (10 Hz) ele testa de novo o
+  primeiro ramo. Assim, quando chega o evento dinamico (PACK_A bloqueada), o
+  ramo de replanejamento passa a rodar e a navegacao em andamento leva halt.
+    1. evento dinamico: cancela o Nav2, replaneja com T6/T7 e manda replan_ack
+    2. proxima tarefa da fila: navigate + Nav2 ate ARRIVED, depois complete
+    3. fila vazia antes do evento: so espera
 -->
 <root main_tree_to_execute="WarehouseMission">
   <BehaviorTree ID="WarehouseMission">
@@ -38,7 +23,7 @@
         <Sequence name="CicloMissao">
           <ReactiveFallback name="ExecutarOuReplanejar">
 
-            <!-- Prioridade 1: Reacao imediata ao evento dinamico (bloqueio de PACK_A + T6/T7) -->
+            <!-- 1. evento dinamico: PACK_A bloqueada, entram T6 e T7 -->
             <Sequence name="TratarEventoDinamico">
               <NeedsReplan name="EventoDinamicoPendente"/>
               <CancelNavigation name="CancelarNavegacaoAtual"/>
@@ -46,7 +31,7 @@
               <AcknowledgeReplan name="ConfirmarReplanejamento"/>
             </Sequence>
 
-            <!-- Prioridade 2: Executar a proxima tarefa da fila otimizada -->
+            <!-- 2. executa a proxima tarefa do plano -->
             <Sequence name="ExecutarProximaTarefa">
               <HasPlannedTask name="ExisteTarefaNaFila"/>
               <SelectNextTask name="SelecionarProximaTarefa"
@@ -58,7 +43,7 @@
                             task_id="{current_task_id}"/>
             </Sequence>
 
-            <!-- Prioridade 3: Sem tarefas pendentes ainda -> aguardar evento dinamico ou FINISHED -->
+            <!-- 3. acabou a fila antes do evento: espera o evento ou o FINISHED -->
             <WaitForDynamicEvent name="AguardarEventoDinamico"/>
 
           </ReactiveFallback>

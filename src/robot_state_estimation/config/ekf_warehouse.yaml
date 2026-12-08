@@ -1,15 +1,9 @@
-# ==============================================================================
-# Configuracao do Filtro de Kalman Estendido (EKF) — Projeto Final (Galpao)
-# Baseado na Pratica 05.1 (robot_localization), adaptado para ambiente INDOOR.
-#
-# Diferenca em relacao a Pratica 05.1:
-#   - Em um galpao fechado nao ha GPS; por isso fundimos:
-#       1) Odometria RUIDOSA das rodas (/slam/odom, da Pratica 05.2): vx, vy=0, vyaw
-#       2) IMU RUIDOSA (/imu/data, da Pratica 04): orientacao yaw e giroscopio vyaw
-#   - Ground truth (/ground_truth/odom) NUNCA entra no estimador.
-#   - O EKF publica /odometry/filtered e a transformacao TF: odom -> chassis.
-#   - A transformacao global map -> odom e publicada pelo AMCL (ou slam_toolbox).
-# ==============================================================================
+# EKF do projeto (robot_localization), adaptado da pratica 05.1.
+# No galpao nao tem GPS, entao o filtro junta so:
+#   - /slam/odom: velocidades das rodas com erro e ruido (odometry_node, pratica 05.2)
+#   - /imu/data: yaw e giroscopio da IMU com ruido (sensor_pose)
+# Publica /odometry/filtered e a TF odom -> chassis. O map -> odom vem do AMCL
+# (ou do slam_toolbox). O ground truth nao entra aqui.
 ekf_filter_node:
   ros__parameters:
     use_sim_time: true

@@ -1,4 +1,7 @@
 """Pose planar GPS + orientacao IMU. Nao e um EKF nem SLAM."""
+# Nas praticas 04 e 05.1 junta GPS (x, y) e IMU (yaw) numa pose em /localization/odom.
+# No projeto do galpao (ambiente fechado) o GPS nao e usado: o que importa e o
+# /imu/data com ruido no yaw, que vai para o EKF (com publish_tf:=false).
 from copy import deepcopy
 from collections import deque
 import math
@@ -107,6 +110,7 @@ class SensorPose(Node):
             if now-gps_time > self.age:
                 self.pending_fix = None
             return
+        # Usa a leitura da IMU mais proxima no tempo da leitura do GPS.
         imu = min(candidates, key=lambda m: abs(seconds(m.header.stamp)-gps_time))
         self.pending_fix = None
         x, y = point.point.x, point.point.y

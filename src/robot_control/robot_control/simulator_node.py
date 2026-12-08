@@ -1,3 +1,6 @@
+# Simulador cinematico simples (uniciclo) para testar o controle sem o Gazebo.
+# Le cmd_vel, integra a pose e publica odom. linear_scale e angular_scale
+# servem para simular erro de calibracao das rodas.
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -42,6 +45,7 @@ class KinematicSimulator(Node):
         dt = now_s-self.last_tick
         self.last_tick = now_s
         v, w = self.command
+        # Sem comando recente o robo para, como o diff_drive_controller faz.
         if self.received is None or now_s-self.received > self.timeout or now_s < self.received:
             v, w = 0.0, 0.0
         v, w = v*self.linear_scale, w*self.angular_scale

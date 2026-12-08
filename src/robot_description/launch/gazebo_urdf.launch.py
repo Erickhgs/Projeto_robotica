@@ -9,6 +9,8 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
+# Abre o Gazebo e spawna o robo a partir do xacro. E a base dos launches das
+# praticas 03 em diante; os argumentos passam direto para o xacro.
 def build_nodes(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
@@ -28,6 +30,7 @@ def build_nodes(context):
             os.path.join(gazebo_share, 'launch', 'gazebo.launch.py')
         ),
         launch_arguments={
+            # gazebo.yaml sobe o /clock para 100 Hz; no padrao (10 Hz) os nos de 20 Hz viam dt = 0.
             'params_file': os.path.join(pkg_share, 'config', 'gazebo.yaml'),
             'world': arg('world'),
             'gui': arg('gui'),

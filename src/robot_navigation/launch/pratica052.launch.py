@@ -10,6 +10,11 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
+# Pratica 05.2 (SLAM). case compara os tres cenarios do roteiro:
+#   ideal -> sem ruido no Lidar nem nas rodas
+#   lidar -> ruido so no Lidar
+#   both  -> ruido no Lidar e na odometria das rodas
+# mode:=localization carrega um mapa ja salvo (usado no teste do robo sequestrado).
 def build_nodes(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
@@ -28,6 +33,7 @@ def build_nodes(context):
     nav = Path(get_package_share_directory('robot_navigation'))
     slam = Path(get_package_share_directory('slam_toolbox'))
     common = {'use_sim_time': True}
+    # Parte do yaml padrao do slam_toolbox e sobrescreve com o nosso slam.yaml.
     params = [str(slam/'config/mapper_params_online_async.yaml'), str(nav/'config/slam.yaml'), common]
     if mode == 'localization':
         filename = Path(arg('map_file')).expanduser().resolve()
@@ -44,6 +50,7 @@ def build_nodes(context):
             'world': str(desc/'worlds/sensors.world'), 'gui': arg('gui'),
             'wheel_axis_y': '1', 'extra_gazebo_args': f'--seed {seed}',
         }.items()),
+        # Odometria para o SLAM: ground truth nos casos ideal/lidar, rodas com erro no caso both.
         Node(package='robot_navigation', executable='slam_odometry',
              parameters=[common, {'noisy': case == 'both', 'seed': seed}], output='screen'),
         Node(package='slam_toolbox', name='slam_toolbox',

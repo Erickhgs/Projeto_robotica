@@ -1,15 +1,9 @@
-# ==============================================================================
-# Configuracao do Nav2 — Projeto Final de Robotica (Galpao AWS Small Warehouse)
-#
-# Arquitetura de navegacao autonoma:
-#   - Localizacao: AMCL (Monte Carlo Localization) usando LiDAR 2D ruidoso (/scan)
-#     e odometria filtrada pelo EKF (TF odom -> chassis), publicando map -> odom.
-#   - Planejamento global: NavfnPlanner (A*) sobre o mapa do galpao + obstaculos
-#     detectados em tempo real pelo LiDAR.
-#   - Controle local: DWB (Dynamic Window Approach) gerando comandos /cmd_vel
-#     para o diff_drive_controller (Pratica 02), desviando dos 3 obstaculos moveis.
-#   - Recuperacao: Behavior Server (Spin, BackUp, Wait) se o robo ficar bloqueado.
-# ==============================================================================
+# Nav2 do projeto do galpao.
+#   - AMCL: localiza no mapa do galpao com o /scan e a odometria do EKF (publica map -> odom)
+#   - planner: NavfnPlanner com A* no costmap global
+#   - controller: DWB, mandando /cmd_vel para o diff_drive_controller
+#   - behaviors: Spin, BackUp e Wait quando o robo trava
+# Os obstaculos moveis entram nos costmaps so pelo Lidar.
 
 amcl:
   ros__parameters:

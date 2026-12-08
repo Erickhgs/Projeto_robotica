@@ -1,3 +1,6 @@
+# Funcoes e classes usadas por todos os nos do robot_control (e pelo
+# odometry_node do robot_navigation): leitura de parametros, conversao de
+# pose <-> mensagem, base dos controladores e gravacao dos ensaios em CSV.
 import csv
 from datetime import datetime
 import math
@@ -17,6 +20,7 @@ from std_msgs.msg import Float64, String
 from .control import Command, Gains, Pose, PoseConfig, wrap
 
 
+# Declara o parametro so uma vez e devolve o valor.
 def parameter(node, name, default):
     if not node.has_parameter(name):
         node.declare_parameter(name, default)
@@ -35,6 +39,8 @@ def gains(node, prefix, kp):
                    for key, default in (('kp', kp), ('ki', 0.0), ('kd', 0.0))))
 
 
+# Monta a PoseConfig a partir dos parametros do yaml. O prefixo permite ter
+# um segundo conjunto (ex.: 'alignment.' no no do 8).
 def pose_config(node, prefix=''):
     return PoseConfig(
         method=parameter(node, prefix + 'method', 'continuous'),
@@ -49,6 +55,7 @@ def pose_config(node, prefix=''):
     )
 
 
+# geometry_msgs/Pose -> Pose(x, y, yaw). Normaliza o quaternion antes de tirar o yaw.
 def to_pose(message):
     q = message.orientation
     values = (message.position.x, message.position.y, q.x, q.y, q.z, q.w)
@@ -62,6 +69,7 @@ def to_pose(message):
     return Pose(message.position.x, message.position.y, yaw)
 
 
+# Pose(x, y, yaw) -> PoseStamped (rotacao so em z).
 def pose_message(pose, stamp, frame):
     msg = PoseStamped()
     msg.header.stamp, msg.header.frame_id = stamp, frame
@@ -71,6 +79,7 @@ def pose_message(pose, stamp, frame):
     return msg
 
 
+# Base dos controladores: assina odom, publica cmd_vel e controla o dt.
 class MotionNode(Node):
     def __init__(self, name):
         super().__init__(name)
@@ -100,6 +109,8 @@ class MotionNode(Node):
             self.actual = None
             self.get_logger().error(str(exc), throttle_duration_sec=3.0)
 
+    # Devolve (agora, dt) se der para rodar o controle neste ciclo. Se a odometria
+    # estiver velha ou o relogio pular (reset do Gazebo), zera o comando e devolve None.
     def sample(self):
         now = self.get_clock().now().nanoseconds * 1e-9
         dt = 1.0 / self.rate if self.last_tick is None else now - self.last_tick
@@ -129,6 +140,8 @@ class MotionNode(Node):
             self.telemetry.close()
 
 
+# Grava cada amostra do ensaio em CSV e publica referencia, pose, erro e RMSE
+# acumulado para ver no RViz/PlotJuggler.
 class Telemetry:
     FIELDS = [
         'time', 'ros_time', 'phase', 'goal_index', 'x_ref', 'y_ref', 'yaw_ref',
@@ -175,6 +188,7 @@ class Telemetry:
         self.actual_pub.publish(actual_msg)
         self.error_pub.publish(error)
         self.phase_pub.publish(String(data=phase))
+        # So entra no RMSE a parte do ensaio que interessa (nao o alinhamento).
         if phase in ('run', 'active', 'hold'):
             self.count += 1
             self.sum_position_sq += ex*ex + ey*ey
@@ -186,6 +200,7 @@ class Telemetry:
             self.ref_path.poses.clear()
             self.actual_path.poses.clear()
             self.last_path_time = -math.inf
+        # Caminho no RViz a 10 Hz, guardando no maximo 5000 poses.
         if now_s-self.last_path_time >= 0.1:
             self.ref_path.header = self.actual_path.header = ref_msg.header
             self.ref_path.poses.append(ref_msg)
@@ -210,6 +225,8 @@ class Telemetry:
             self.node.get_logger().info(f'CSV salvo: {self.filename}')
 
 
+# Roda o no e, no Ctrl+C, chama stop() para mandar comando zero e fechar o CSV
+# antes de desligar o rclpy.
 def run_node(node_class, args=None):
     def interrupt(signum, frame):
         raise KeyboardInterrupt

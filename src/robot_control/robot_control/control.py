@@ -1,9 +1,12 @@
+# Leis de controle da pratica 03: ir ate uma pose e seguir o 8.
+# Nao depende de ROS; os nos em *_node.py so chamam estas classes.
 from dataclasses import dataclass, field
 import math
 
 from simple_pid import PID
 
 
+# Leva qualquer angulo para (-pi, pi].
 def wrap(angle):
     return math.atan2(math.sin(angle), math.cos(angle))
 
@@ -29,6 +32,7 @@ class Command:
     saturated: bool = False
 
 
+# Satura v e w pelo mesmo fator, assim a curvatura v/w nao muda quando bate no limite.
 def limit_command(v, w, max_v, max_w):
     if not all(math.isfinite(n) for n in (v, w, max_v, max_w)):
         raise ValueError('Comandos e limites precisam ser finitos.')
@@ -38,6 +42,8 @@ def limit_command(v, w, max_v, max_w):
     return Command(v / scale, w / scale, scale > 1.0 + 1e-12)
 
 
+# PID sobre o erro (setpoint zero). No caso angular o erro e desenrolado para
+# nao dar salto quando passa de pi para -pi.
 class ErrorPID:
     def __init__(self, gains, limit, angular=False, nonnegative=False):
         self.angular = angular
@@ -64,6 +70,7 @@ class ErrorPID:
                               self.unwrapped + wrap(error - self.last_error))
             self.last_error = error
             error = self.unwrapped
+        # simple_pid calcula setpoint - entrada, por isso o sinal trocado.
         return self.pid(-error, dt=dt)
 
 
@@ -80,6 +87,10 @@ class PoseConfig:
     beta: Gains = field(default_factory=lambda: Gains(0.8))
 
 
+# Controle de pose. rho = distancia ate o alvo, alpha = angulo ate o alvo visto
+# pelo robo, beta = o que falta para a orientacao final.
+# continuous: anda e gira ao mesmo tempo.
+# three_maneuvers: gira para o alvo, anda em linha reta e gira no final.
 class PoseLaw:
     def __init__(self, config):
         self.config = config
@@ -111,6 +122,7 @@ class PoseLaw:
         dx, dy = target.x - actual.x, target.y - actual.y
         rho = math.hypot(dx, dy)
         yaw_error = wrap(target.yaw - actual.yaw)
+        # Ja chegou na posicao: so corrige o yaw parado.
         if rho <= c.position_tolerance:
             self.phase = 'rotate_final'
             if abs(yaw_error) <= c.yaw_tolerance:
@@ -128,10 +140,12 @@ class PoseLaw:
                 self.phase = 'translate'
                 self.rho_pid.reset()
                 self.alpha_pid.reset()
+            # Se saiu muito da direcao durante a reta, para e gira de novo.
             if abs(alpha) > 0.6:
                 self.phase = 'rotate_to_path'
                 self.alpha_pid.reset()
                 return Command()
+            # cos(alpha) reduz v quando o alvo nao esta na frente (nunca anda de re).
             v = self.rho_pid(rho, dt) * max(0.0, math.cos(alpha))
             w = self.alpha_pid(alpha, dt)
         else:
@@ -179,6 +193,9 @@ class Reference:
     w: float
 
 
+# Referencia do 8 (lemniscata): x = a sen(wt), y = b sen(2wt).
+# Devolve tambem as derivadas, de onde saem v e w de referencia
+# (w = (x'y'' - y'x'') / (x'^2 + y'^2)).
 def figure_eight(t, config):
     a, b, om = config.amplitude_x, config.amplitude_y, config.omega
     s = om * t
@@ -191,6 +208,10 @@ def figure_eight(t, config):
                      math.sqrt(speed_sq), (dx * ddy - dy * ddx) / speed_sq)
 
 
+# Seguimento do 8. Em open_loop manda direto o v e w da referencia.
+# Em feedback controla um ponto a 'lookahead' metros na frente do robo:
+# para esse ponto o modelo fica linear (ux, uy), entao da para usar dois PIDs
+# em x e y mais o feedforward da referencia multiplicado por Kff.
 class EightLaw:
     def __init__(self, config):
         self.config = config
@@ -212,11 +233,14 @@ class EightLaw:
         ey = r.pose.y + c.lookahead * sd - actual.y - c.lookahead * st
         ux = c.kff * (r.dx - c.lookahead * sd * r.w) + self.x_pid(ex, dt)
         uy = c.kff * (r.dy + c.lookahead * cd * r.w) + self.y_pid(ey, dt)
+        # Volta de (ux, uy) do ponto da frente para (v, w) do robo.
         v = ct * ux + st * uy
         w = (-st * ux + ct * uy) / c.lookahead
         return limit_command(v, w, c.max_v, c.max_w)
 
 
+# Maior v e w que o 8 pede numa volta, e o omega maximo que ainda cabe
+# nos limites do robo.
 def trajectory_limits(config, samples=10000):
     period = 2.0 * math.pi / config.omega
     refs = (figure_eight(i * period / samples, config) for i in range(samples))
@@ -227,6 +251,7 @@ def trajectory_limits(config, samples=10000):
     return max_v, max_w, omega_bound
 
 
+# Integra o modelo do uniciclo por um passo dt (solucao exata para v e w constantes).
 def integrate_unicycle(pose, v, w, dt):
     if abs(w) < 1e-10:
         return Pose(pose.x + v * math.cos(pose.yaw) * dt,

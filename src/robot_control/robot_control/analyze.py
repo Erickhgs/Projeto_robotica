@@ -1,3 +1,5 @@
+# Le os CSVs gravados pela Telemetry e calcula o RMSE de cada ensaio da pratica 03.
+# Com --max-rmse, diz o maior omega do 8 que ainda ficou dentro do criterio.
 import argparse
 import csv
 import math
@@ -12,6 +14,7 @@ def summarize(filename, phase='auto'):
     expected = {'phase', 'time', 'error_x', 'error_y', 'error_yaw', 'saturated', 'mode', 'kff', 'omega'}
     if not expected.issubset(rows[0]):
         raise ValueError(f'{filename}: não é um CSV da prática 03.')
+    # Ensaio do 8 usa a fase 'run'; ensaio de pose usa 'active' e 'hold'.
     selected_phases = {'run'} if any(r['phase'] == 'run' for r in rows) else {'active', 'hold'}
     if phase != 'auto':
         selected_phases = {phase}

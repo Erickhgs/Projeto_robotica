@@ -1,3 +1,6 @@
+# No da pratica 03 que segue a trajetoria em 8.
+# Primeiro alinha o robo no ponto inicial do 8 (align), espera parar (settle)
+# e so entao comeca a contar o tempo da referencia (run).
 import math
 
 from .control import Command, EightConfig, EightLaw, PoseLaw, figure_eight, trajectory_limits
@@ -38,6 +41,7 @@ class FigureEightController(MotionNode):
         self.telemetry = Telemetry(
             self, f'eight_{self.config.mode}_kff{self.config.kff:g}_omega{self.config.omega:g}',
             mode=self.config.mode, kff=self.config.kff, omega=self.config.omega)
+        # Avisa se o 8 pedido passa dos limites do robo (os comandos vao saturar).
         max_v, max_w, omega_bound = trajectory_limits(self.config)
         self.get_logger().info(
             f'Trajetória: A={self.config.amplitude_x:g}, B={self.config.amplitude_y:g}, '
@@ -87,6 +91,7 @@ class FigureEightController(MotionNode):
                 self.law.reset()
                 self.get_logger().info('Alinhamento concluído; iniciando trajetória e RMSE.')
             return
+        # Terminou o numero de voltas pedido: para o robo e fecha o CSV.
         if self.run_elapsed >= self.duration:
             self.send(Command())
             final = figure_eight(self.duration, self.config).pose

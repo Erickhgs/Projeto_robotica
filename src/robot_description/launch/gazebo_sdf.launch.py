@@ -7,6 +7,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 
 
+# Pratica 01: primeira versao do robo, em SDF puro (sem ros2_control).
 def generate_launch_description():
     pkg_share = get_package_share_directory('robot_description')
     models_path = os.path.join(pkg_share, 'models')
@@ -27,6 +28,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         AppendEnvironmentVariable('GAZEBO_MODEL_PATH', '/usr/share/gazebo-11/models'),
+        # O model.sdf usa a malha do pioneer2dx que esta em models/.
         AppendEnvironmentVariable('GAZEBO_MODEL_PATH', models_path),
         gazebo,
         spawn_entity,

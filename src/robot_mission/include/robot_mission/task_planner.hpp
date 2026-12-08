@@ -1,21 +1,17 @@
 #ifndef ROBOT_MISSION__TASK_PLANNER_HPP_
 #define ROBOT_MISSION__TASK_PLANNER_HPP_
 
-// =============================================================================
-// Planejador Otimo de Sequencia de Tarefas (Programacao Dinamica / Bitmask DP)
+// Ordem das tarefas por programacao dinamica (bitmask).
 //
-// Dado:
-//   - Posicao atual do robo (start_x, start_y)
-//   - Lista de tarefas pendentes (cada uma com estacao (x, y) e dependencias)
-//   - Conjunto de tarefas ja concluidas
+// Entrada: posicao atual do robo, tarefas pendentes (estacao e dependencias) e
+// tarefas ja feitas. Saida: a ordem de menor distancia euclidiana total que
+// respeita as dependencias (ex.: T1 antes de T2, T6 antes de T7).
 //
-// Encontra a permutacao EXATA de menor distancia euclidiana total que respeita
-// todas as precedencias (ex.: PICK T1 antes de DELIVER T2; PICK T6 antes de T7).
-//
-// Como o numero de tarefas pendentes e pequeno (N <= 7, logo 2^7 = 128 estados),
-// o algoritmo exato roda em menos de 0,1 ms e garante razao de eficiencia = 1.00
-// tanto no plano inicial quanto no replanejamento dinamico!
-// =============================================================================
+// dp[mask][ultima] = menor distancia para fazer o que falta, sabendo que as
+// tarefas em mask ja foram feitas e o robo esta na estacao da ultima. Com no
+// maximo 7 tarefas sao 2^7 = 128 mascaras, entao o resultado e o otimo exato.
+// O avaliador mede a eficiencia com a mesma distancia euclidiana, por isso o
+// plano sai com razao 1,0.
 
 #include <cmath>
 #include <limits>

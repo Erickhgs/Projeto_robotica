@@ -1,3 +1,6 @@
+# Missao da pratica 03: percorre uma lista de waypoints (x, y, yaw).
+# Publica o waypoint atual em goal_pose e so passa para o proximo depois que o
+# robo fica dwell_time segundos dentro da tolerancia.
 import math
 
 from geometry_msgs.msg import PoseStamped
@@ -26,6 +29,7 @@ class MissionExecutor(Node):
         if not all(math.isfinite(v) for values in (xs, ys, yaws) for v in values):
             raise ValueError('Waypoints precisam ser finitos.')
         self.waypoints = [Pose(float(x), float(y), wrap(float(a))) for x, y, a in zip(xs, ys, yaws)]
+        # transient_local: quem se inscrever depois ainda recebe o ultimo objetivo.
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.goal_pub = self.create_publisher(PoseStamped, 'goal_pose', qos)
         self.index_pub = self.create_publisher(Int32, 'mission/index', qos)
@@ -58,6 +62,7 @@ class MissionExecutor(Node):
         if self.done:
             self.finished_pub.publish(Bool(data=True))
             return
+        # Tempo voltou (reset do Gazebo): recomeca a contagem.
         if self.last_tick is not None and now_s < self.last_tick:
             self.inside_since = None
             self.last_publish = -math.inf
@@ -68,6 +73,7 @@ class MissionExecutor(Node):
             self.inside_since = None
             return
         target = self.waypoints[self.index]
+        # Republica o objetivo a cada 0,5 s caso alguma mensagem se perca.
         if now_s-self.last_publish >= 0.5:
             self.goal_pub.publish(pose_message(target, now.to_msg(), self.frame))
             self.index_pub.publish(Int32(data=self.index))
@@ -84,6 +90,7 @@ class MissionExecutor(Node):
         if not inside:
             self.inside_since = None
             return
+        # Precisa ficar dentro da tolerancia por dwell segundos seguidos.
         if self.inside_since is None:
             self.inside_since = now_s
         if now_s-self.inside_since < self.dwell:

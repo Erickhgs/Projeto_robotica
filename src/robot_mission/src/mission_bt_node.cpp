@@ -1,19 +1,14 @@
-// =============================================================================
-// No ROS 2 + Arvore de Comportamentos (BehaviorTree.CPP v3)
-// Projeto Final de Robotica: Planejamento de Tarefas no Galpao (Prova 04)
+// No ROS 2 que roda a arvore da missao (BehaviorTree.CPP v3).
 //
-// Estrutura deste arquivo (facil de localizar na apresentacao):
-//   1. MissionContext       : Comunicacao ROS 2 (servicos, topicos, Nav2, TF2)
-//                             e estado compartilhado protegido por mutex.
-//   2. Nos de Condicao (BT) : NeedsReplan, HasPlannedTask, IsChallengeFinished
-//   3. Nos de Acao (BT)     : StartChallenge, ComputeAndSubmitPlan,
-//                             CancelNavigation, AcknowledgeReplan,
-//                             SelectNextTask, NavigateToStation,
-//                             CompleteTask, WaitForDynamicEvent
-//   4. main()               : Carrega warehouse_mission.xml, registra os nos,
-//                             sobe o executor ROS 2 em thread separada e faz
-//                             tick na arvore a 10 Hz.
-// =============================================================================
+// Partes do arquivo:
+//   1. MissionContext: servicos e topicos do avaliador, cliente do Nav2, TF e o
+//      estado compartilhado (protegido por mutex, porque os callbacks rodam em
+//      outra thread).
+//   2. Condicoes: NeedsReplan, HasPlannedTask, IsChallengeFinished.
+//   3. Acoes: StartChallenge, ComputeAndSubmitPlan, CancelNavigation,
+//      AcknowledgeReplan, SelectNextTask, NavigateToStation, CompleteTask,
+//      WaitForDynamicEvent.
+//   4. main(): registra os nos, carrega warehouse_mission.xml e da tick a 10 Hz.
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <behaviortree_cpp_v3/bt_factory.h>
@@ -61,9 +56,7 @@ enum class NavState
   CANCELED
 };
 
-// =============================================================================
 // 1. Contexto compartilhado entre ROS 2 e todos os nos da Arvore de Comportamentos
-// =============================================================================
 class MissionContext
 {
 public:
@@ -371,9 +364,7 @@ private:
   int nav_max_retries_{4};
 };
 
-// =============================================================================
 // 2. Nos de Condicao da Arvore de Comportamentos
-// =============================================================================
 
 // Retorna SUCCESS quando ha evento dinamico pendente de replanejamento
 class NeedsReplan : public BT::ConditionNode
@@ -441,9 +432,7 @@ private:
   std::shared_ptr<MissionContext> ctx_;
 };
 
-// =============================================================================
 // 3. Nos de Acao da Arvore de Comportamentos
-// =============================================================================
 
 // Aguarda Nav2 + TF2 (EKF+AMCL/SLAM) + avaliador e chama /challenge04/start
 class StartChallenge : public BT::StatefulActionNode
@@ -750,7 +739,8 @@ public:
 
     {
       std::lock_guard<std::mutex> lock(ctx_->mutex_);
-      // Protecao critica: NUNCA envia navigate para estacao bloqueada (ex.: PACK_A)
+      // Nao manda navigate para estacao bloqueada: o avaliador conta isso como erro
+      // e tira os pontos do replanejamento.
       if (ctx_->blocked_stations_.count(station_) > 0) {
         RCLCPP_WARN(ctx_->node()->get_logger(),
                     "[BT] Bloqueio evitado: estacao %s esta interditada!", station_.c_str());
@@ -799,7 +789,8 @@ public:
       return BT::NodeStatus::FAILURE;
     }
 
-    // Prioridade: assim que o avaliador confirma ARRIVED, encerra a navegacao!
+    // Vale o ARRIVED do avaliador (pose verdadeira), mesmo que o Nav2 ainda nao
+    // tenha terminado: cancela o objetivo e segue.
     if (arrived) {
       ctx_->cancel_navigation();
       return BT::NodeStatus::SUCCESS;
@@ -977,11 +968,9 @@ private:
   std::shared_ptr<MissionContext> ctx_;
 };
 
-// =============================================================================
-// 3.5. Logger ROS 2 da Arvore de Comportamentos em Tempo Real (/warehouse_bt/status)
-// Publica a estrutura completa da arvore + estado atual de cada no (IDLE,
-// RUNNING, SUCCESS, FAILURE) + estado da missao para o visualizador grafico.
-// =============================================================================
+// Logger que publica a arvore em /warehouse_bt/status a cada mudanca de estado:
+// a estrutura, o estado de cada no (IDLE, RUNNING, SUCCESS, FAILURE) e o estado
+// da missao. E isso que o bt_visualizer desenha.
 class RosTreeStatusLogger : public BT::StatusChangeLogger
 {
 public:
@@ -1081,9 +1070,7 @@ private:
 
 }  // namespace robot_mission
 
-// =============================================================================
-// 4. Ponto de entrada: registra nos na BT, carrega o XML e executa a 10 Hz
-// =============================================================================
+// 4. main: registra os nos, carrega o XML e da tick na arvore a 10 Hz
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);

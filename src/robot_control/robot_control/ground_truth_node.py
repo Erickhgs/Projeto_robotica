@@ -22,6 +22,7 @@ class GroundTruthRecorder(Node):
         self.writer.writerow(['ros_time', 'x', 'y', 'yaw'])
         self.raw_stream = None
         self.raw_count = 0
+        # Opcional: grava tambem a pose so de sensores (GPS + IMU) para comparar.
         if parameter(self, 'record_raw_pose', False):
             self.raw_stream = (output/'raw_pose.csv').open('x', newline='', encoding='utf-8')
             self.raw_writer = csv.writer(self.raw_stream)
